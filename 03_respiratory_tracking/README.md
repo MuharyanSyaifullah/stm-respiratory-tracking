@@ -30,7 +30,7 @@ Buka `http://localhost:8000/03_respiratory_tracking/`. Aplikasi memerlukan konek
 
 ## Rancangan pipeline
 
-Diagram berikut menggambarkan urutan yang dijalankan aplikasi. Kotak metode A dan B adalah dua jalur tracking yang menghasilkan koordinat bahu untuk tahap pengolahan sinyal yang sama.
+Diagram ini menunjukkan alur aplikasi. Metode A dan B menghasilkan koordinat bahu yang diproses dengan tahap sinyal yang sama.
 
 ```mermaid
 flowchart TD
@@ -60,18 +60,20 @@ flowchart TD
 
 Tahapan singkat:
 
-- **Tracking:** metode A melacak fitur pada dua ROI yang dipilih manual. Metode B mendeteksi landmark bahu menggunakan MediaPipe di Web Worker.
-- **Ekstraksi sinyal:** perubahan vertikal bahu dihitung relatif terhadap posisi awal. Sumbernya dapat berupa bahu kiri, kanan, atau gabungan keduanya.
-- **Preprocessing:** pilihan yang tersedia adalah mentah, detrend, detrend dengan moving average, atau detrend dengan band-pass.
-- **Estimasi:** sinyal dianalisis pada rentang 0,1–0,7 Hz. Aplikasi memperbarui estimasi setiap dua detik dan menampilkan nilai mentah serta nilai setelah preprocessing.
+- **Kamera:** frame diminta pada resolusi ideal 480×360 dengan target 15 FPS. Pemrosesan video dibatasi oleh interval minimal 60 ms.
+- **Tracking:** metode A memakai dua ROI yang dipilih manual, grayscale, blur opsional, dan Lucas-Kanade tanpa model pose. Metode B mengirim frame 320×240 ke MediaPipe Pose di Web Worker dan menggunakan landmark bahu 11 dan 12.
+- **Ekstraksi sinyal:** posisi bahu yang lolos validasi diubah menjadi gerak vertikal relatif ke posisi awal. Sinyal dapat memakai bahu kiri, kanan, atau rata-rata keduanya.
+- **Normalisasi:** nilai gerak dibagi jarak awal antartitik bahu, kecuali pada mode piksel.
+- **Resampling dan preprocessing:** sampel berwaktu di-resample ke 10 Hz. Pilihannya adalah mentah, detrend, detrend dengan moving average, atau detrend dengan band-pass.
+- **Estimasi:** sinyal mentah dan sinyal hasil preprocessing dianalisis terpisah pada jendela sekitar 30 detik dengan FFT 1024. Puncak dicari pada rentang 0,1–0,7 Hz dan estimasi diperbarui setiap 2 detik.
 
-Alasan rancangan dan evaluasi pilihan pipeline perlu dilengkapi sendiri:
+Alasan dan evaluasi rancangan perlu ditulis berdasarkan pemahaman serta pengujian sendiri:
 
-- Alasan memilih metode tracking dan titik bahu: **[isi berdasarkan pemahaman dan pengujian]**
-- Alasan memilih sumber sinyal dan normalisasi: **[isi]**
-- Alasan memilih preprocessing dan jendela estimasi: **[isi]**
-- Dampak jika salah satu tahap dihilangkan: **[isi berdasarkan pengamatan]**
-- Diagram pipeline final sesuai keputusan sendiri, bila berbeda dari implementasi: **[lengkapi]**
+- Mengapa memilih metode tracking dan titik bahu tersebut?
+- Mengapa memilih sumber sinyal dan normalisasi itu?
+- Apa alasan memilih preprocessing dan jendela estimasi tersebut?
+- Apa pengaruh perubahan atau penghilangan tahap berdasarkan hasil pengujian?
+- Apakah diagram sudah mewakili rancangan yang Anda pilih? Jika tidak, jelaskan dan sesuaikan sendiri.
 
 ## Parameter implementasi
 
@@ -145,4 +147,4 @@ Webcam diminta dengan target 15 FPS dan loop pemrosesan video dibatasi minimal 6
 
 Frame webcam diproses di browser dan tidak diunggah atau direkam oleh aplikasi. Library dan model dimuat dari sumber publik. CSV berisi waktu relatif dan estimasi, bukan video.
 
-AI digunakan untuk membantu meninjau implementasi, menghitung ringkasan CSV, dan menyusun dokumentasi ini. Jika AI juga membantu penulisan source code, bagian yang dibantu perlu disebutkan sesuai penggunaan sebenarnya. Keputusan rancangan, alasan pemilihan pipeline, hitungan napas manual, dan interpretasi hasil perlu ditentukan atau dilengkapi oleh mahasiswa.
+AI digunakan untuk konsultasi pipeline, membantu penulisan kode, debugging, optimasi performa, pengolahan CSV, dan penyusunan dokumentasi. Keputusan rancangan akhir, pengujian, referensi hitungan manual, dan interpretasi hasil tetap menjadi tanggung jawab mahasiswa.
