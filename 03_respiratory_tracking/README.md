@@ -67,13 +67,19 @@ Tahapan singkat:
 - **Resampling dan preprocessing:** sampel berwaktu di-resample ke 10 Hz. Pilihannya adalah mentah, detrend, detrend dengan moving average, atau detrend dengan band-pass.
 - **Estimasi:** sinyal mentah dan sinyal hasil preprocessing dianalisis terpisah pada jendela sekitar 30 detik dengan FFT 1024. Puncak dicari pada rentang 0,1–0,7 Hz dan estimasi diperbarui setiap 2 detik.
 
-Alasan dan evaluasi rancangan perlu ditulis berdasarkan pemahaman serta pengujian sendiri:
+### Pertimbangan rancangan
 
-- Mengapa memilih metode tracking dan titik bahu tersebut?
-- Mengapa memilih sumber sinyal dan normalisasi itu?
-- Apa alasan memilih preprocessing dan jendela estimasi tersebut?
-- Apa pengaruh perubahan atau penghilangan tahap berdasarkan hasil pengujian?
-- Apakah diagram sudah mewakili rancangan yang Anda pilih? Jika tidak, jelaskan dan sesuaikan sendiri.
+Catatan berikut adalah draf teknis untuk ditinjau dan disesuaikan dengan keputusan serta hasil pengujian sendiri. Ini bukan klaim bahwa rancangan dibuat tanpa bantuan AI.
+
+- **Tracking bahu:** Lucas-Kanade melacak pergeseran fitur antarframe tanpa model pose, sehingga menjadi jalur yang ringan untuk perubahan posisi kecil. MediaPipe Pose menjadi pembanding karena mendeteksi bahu secara otomatis.
+- **Sumber sinyal:** bahu dapat bergerak mengikuti napas. Mode bawaan merata-ratakan perubahan vertikal kedua bahu; ini dimaksudkan untuk mengurangi pengaruh gerakan pada satu sisi tubuh.
+- **Normalisasi:** perubahan dibagi lebar bahu awal agar skala sinyal tidak terlalu bergantung pada jarak pengguna ke kamera. Mode piksel tidak memakai normalisasi ini.
+- **Pemrosesan sinyal:** resampling 10 Hz membuat jarak waktu sampel seragam. Detrending mengurangi pergeseran baseline; band-pass 0,1–0,7 Hz mengurangi komponen di luar rentang yang dipakai aplikasi.
+- **Estimasi:** jendela 30 detik menyediakan beberapa siklus untuk analisis. FFT mencari frekuensi dominan, lalu frekuensi dikalikan 60 untuk menghasilkan BPM.
+- **Beban pemrosesan:** target kamera 15 FPS dipakai setelah aplikasi sebelumnya mengalami lag dan browser tidak merespons. Loop video dibatasi minimal 60 ms, sementara inferensi Pose berjalan di Worker dan dibatasi maksimal 10 frame per detik.
+- **Jika tahap dihilangkan:** tanpa normalisasi, jarak kamera dapat memengaruhi amplitudo; tanpa resampling, jarak sampel tidak seragam; tanpa detrending atau band-pass, drift dan gangguan dapat memengaruhi estimasi. Tanpa FFT, frekuensi dominan perlu dicari dengan metode lain.
+
+Sebelum dikumpulkan, sesuaikan catatan ini dengan keputusan Anda: apakah mode kedua bahu dan normalisasi sesuai dengan hasil uji? Preprocessing mana yang benar-benar dipilih, dan pengamatan apa yang mendukung alasan tersebut?
 
 ## Parameter implementasi
 
