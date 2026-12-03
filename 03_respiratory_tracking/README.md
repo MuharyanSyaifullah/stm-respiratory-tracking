@@ -1,77 +1,129 @@
 # Respiratory Tracking dari Gerak Bahu
 
-IF25-40305 — Sistem Teknologi Multimedia, Tugas 3 (Individu)
+**IF25-40305 — Sistem Teknologi Multimedia**  
+**Nama:** Muharyan Syaifullah  
+**NIM:** 123140045
 
-- Nama / NIM: [isi sendiri]
-- URL aplikasi: [isi setelah GitHub Pages aktif]
-- Video demo: [isi URL video yang dapat diakses tanpa login]
+- Aplikasi: [stm-respiratory-tracking.vercel.app](https://stm-respiratory-tracking.vercel.app)
+- Video demo: [YouTube](https://youtu.be/8NwVuMgukqQ)
+- Repository: [03_respiratory_tracking](https://github.com/MuharyanSyaifullah/stm-respiratory-tracking/tree/main/03_respiratory_tracking)
 
-## Cara menjalankan
+## Deskripsi
 
-Buka URL aplikasi dengan Chrome/Edge, klik Mulai kamera, lalu izinkan webcam. Duduk sekitar 0,7–1,2 m di depan kamera, kedua bahu terlihat, pencahayaan cukup. Metode A memerlukan klik bahu kiri layar lalu bahu kanan layar pada area bertekstur. Metode B mendeteksi bahu otomatis. Tunggu 30 detik data valid. Ubah metode dari menu dan tunggu data baru. Reset jika tracking meleset. Untuk uji lokal dari folder induk: `python -m http.server 8000`, lalu buka `http://localhost:8000/03_respiratory_tracking/`.
+Aplikasi web ini memperkirakan laju napas dari gerakan bahu yang ditangkap webcam. Aplikasi menyediakan dua metode tracking, grafik sinyal, estimasi BPM, pengujian 60 detik, dan ekspor hasil ke CSV.
 
-## Rancangan Pipeline (wajib ditulis sendiri oleh mahasiswa)
+## Menjalankan dan menggunakan aplikasi
 
-**Bagian ini sengaja belum menjadi rancangan final.** Aplikasi menyediakan beberapa kandidat. Pilih dan jelaskan sendiri keputusan akhir berdasarkan pengamatan dan pengujianmu, bukan sekadar menyalin rekomendasi AI. Gambar diagram sendiri mulai dari webcam sampai estimasi laju napas. Jelaskan juga apa akibatnya bila satu tahap dihilangkan.
+Untuk menjalankan secara lokal, buka terminal pada folder induk `03_respiratory_tracking`, lalu jalankan:
 
-- ROI / titik yang dipilih dan alasannya: [isi]
-- Metode A, pilihan blur, pelacakan titik dan penanganan titik hilang: [isi]
-- Metode B, landmark dan validasi: [isi]
-- Cara mengubah koordinat menjadi satu sinyal, dan referensi lebar bahu: [isi]
-- Urutan preprocessing dan alasan memilihnya: [isi]
-- Cara estimasi laju dan alasan pemilihan jendela: [isi]
-- Diagram pipeline: [tambahkan gambar sendiri di img/]
+```powershell
+python -m http.server 8000
+```
 
-### Parameter kandidat dalam kode (bukan hasil optimasi)
+Buka `http://localhost:8000/03_respiratory_tracking/`. Aplikasi memerlukan koneksi internet untuk memuat OpenCV.js dan MediaPipe.
 
-| Parameter | Implementasi awal |
+1. Buka aplikasi dengan Chrome atau Edge, tekan **Mulai kamera**, lalu izinkan akses webcam.
+2. Pilih metode A dan klik bahu kiri layar lalu bahu kanan layar pada area yang bertekstur. Metode B mendeteksi bahu secara otomatis.
+3. Pilih sumber sinyal dan preprocessing, lalu tunggu sekitar 30 detik sampai estimasi tersedia.
+4. Untuk pengujian, tekan **Mulai uji 60 detik** sambil menghitung napas manual. Setelah selesai, tekan **Ekspor CSV estimasi**.
+5. Gunakan **Reset / kalibrasi** jika tracking hilang. Tekan **Stop** untuk menghentikan kamera.
+
+## Rancangan pipeline
+
+Diagram berikut menggambarkan urutan yang dijalankan aplikasi. Kotak metode A dan B adalah dua jalur tracking yang menghasilkan koordinat bahu untuk tahap pengolahan sinyal yang sama.
+
+```mermaid
+flowchart TD
+    CAM["Webcam"] --> METHOD{"Metode tracking"}
+
+    METHOD --> A1["A: pilih dua ROI bahu"]
+    A1 --> A2["Grayscale, blur opsional,<br/>fitur dan Lucas-Kanade"]
+    A2 --> A3["Validasi titik dan posisi bahu"]
+
+    METHOD --> B1["B: frame 320×240"]
+    B1 --> B2["MediaPipe Pose di Web Worker"]
+    B2 --> B3["Landmark bahu 11 dan 12<br/>validasi visibility"]
+
+    A3 --> COORD["Koordinat kedua bahu"]
+    B3 --> COORD
+    COORD --> SIGNAL["Gerak vertikal relatif<br/>ke posisi awal"]
+    SIGNAL --> NORM["Pilih satu/kedua bahu<br/>normalisasi dengan lebar awal*"]
+    NORM --> RESAMPLE["Resampling 10 Hz"]
+    RESAMPLE --> RAW["Sinyal mentah"]
+    RESAMPLE --> PREP["Preprocessing terpilih"]
+    RAW --> FFT["Analisis terpisah: sinyal mentah dan terpilih<br/>Jendela 30 detik, Hann, FFT 1024"]
+    PREP --> FFT
+    FFT --> BPM["Estimasi laju napas<br/>BPM mentah dan hasil preprocessing"]
+```
+
+`*` Mode piksel tidak dibagi lebar bahu. Sinyal positif menunjukkan bahu bergerak ke atas.
+
+Tahapan singkat:
+
+- **Tracking:** metode A melacak fitur pada dua ROI yang dipilih manual. Metode B mendeteksi landmark bahu menggunakan MediaPipe di Web Worker.
+- **Ekstraksi sinyal:** perubahan vertikal bahu dihitung relatif terhadap posisi awal. Sumbernya dapat berupa bahu kiri, kanan, atau gabungan keduanya.
+- **Preprocessing:** pilihan yang tersedia adalah mentah, detrend, detrend dengan moving average, atau detrend dengan band-pass.
+- **Estimasi:** sinyal dianalisis pada rentang 0,1–0,7 Hz. Aplikasi memperbarui estimasi setiap dua detik dan menampilkan nilai mentah serta nilai setelah preprocessing.
+
+Alasan rancangan dan evaluasi pilihan pipeline perlu dilengkapi sendiri:
+
+- Alasan memilih metode tracking dan titik bahu: **[isi berdasarkan pemahaman dan pengujian]**
+- Alasan memilih sumber sinyal dan normalisasi: **[isi]**
+- Alasan memilih preprocessing dan jendela estimasi: **[isi]**
+- Dampak jika salah satu tahap dihilangkan: **[isi berdasarkan pengamatan]**
+- Diagram pipeline final sesuai keputusan sendiri, bila berbeda dari implementasi: **[lengkapi]**
+
+## Parameter implementasi
+
+| Bagian | Parameter |
 |---|---|
-| Kamera | Permintaan 480×360, 15 FPS (ideal); frame dipetakan ke 480×360, pemrosesan dibatasi sekitar 16 FPS |
-| Klasik | OpenCV.js Lucas-Kanade, ROI manual dua bahu, grayscale, blur 3×3 opsional, maks. 18 fitur per ROI, jendela LK 15×15, level piramida 2, median perpindahan fitur, pengecekan forward-backward |
-| Pose | MediaPipe Pose Lite, titik 11 dan 12, visibility ≥ 0,65 |
-| Sinyal | Pilihan satu atau dua bahu, piksel atau dibagi lebar bahu awal; arah positif saat bahu naik |
+| Kamera | Resolusi ideal 480×360, target 15 FPS; loop pemrosesan minimal 60 ms |
+| Metode A | OpenCV.js, blur Gaussian 3×3 opsional, radius ROI 15–45 piksel, maksimal 18 fitur per ROI, jendela LK 15×15, level piramida 2; galat LK <35 dan forward-backward <1,8 piksel |
+| Metode B | MediaPipe Pose Lite di Worker, CPU, frame 320×240, maksimal 10 inferensi/detik, landmark 11 dan 12; visibility minimal 0,65 dan ambang deteksi/tracking 0,5 |
+| Sinyal | Perubahan vertikal relatif ke posisi awal; default gabungan kedua bahu dibagi lebar awal |
 | Resampling | Interpolasi linier 10 Hz |
-| Preprocessing | Mentah, detrend linier, detrend + moving average 5 sampel, detrend + high-pass 0,1 Hz dan low-pass 0,7 Hz (biquad maju-mundur) |
-| Estimasi | FFT 1024 titik (zero padding, Hann, interpolasi puncak); 30 detik, rentang pencarian 6–42 napas/menit, pembaruan 2 detik |
-| Kontrol kualitas | Jeda data >0,6 s mengulang jendela; sinyal terlalu lemah / tidak terpusat ditolak; konsentrasi spektrum bukan nilai akurasi |
+| Preprocessing | Mentah, detrend, detrend + moving average 5 sampel, atau detrend + high-pass 0,1 Hz dan low-pass 0,7 Hz |
+| Estimasi | Jendela 30 detik, Hann, FFT 1024 dengan zero padding dan interpolasi puncak, rentang 6–42 BPM, pembaruan setiap 2 detik |
+| Validasi | Lebar bahu minimal 45 piksel; jeda maksimum 0,6 detik untuk metode A dan 1 detik untuk B; RMS minimum 0,00015 (sinyal ternormalisasi) atau 0,05 (piksel); konsentrasi spektrum minimal 0,35 |
 
-## Uji mandiri
+## Hasil pengujian
 
-Hitung napas manual selama 60 detik setelah estimasi stabil. Tekan tombol Mulai uji 60 detik pada saat mulai menghitung. Catat rata-rata estimasi aplikasi dan ekspor CSV. Ulangi dengan kedua metode, kondisi pelan, normal dan lebih cepat yang tetap nyaman. Catat jumlah estimasi valid; ulangi uji apabila banyak estimasi hilang. Galat absolut = |estimasi rata-rata − hitungan manual|; MAE = rata-rata galat absolut per kelompok uji. Jangan mengisi angka rekaan.
+Enam CSV pada folder `data/` menggunakan preprocessing `band` dan sumber `both`. Rata-rata dihitung dari nilai yang tersedia; sel kosong tidak dihitung sebagai nol. CSV tidak menyimpan hitungan napas manual maupun label kondisi pengujian.
 
-| Metode | Kondisi | Manual | FFT mentah (rata-rata CSV) | FFT setelah preprocessing (rata-rata CSV) | Galat mentah | Galat setelah | Valid/total |
-|---|---|---:|---:|---:|---:|---:|---|
-| A | Pelan | | | | | | |
-| A | Normal | | | | | | |
-| A | Cepat | | | | | | |
-| B | Pelan | | | | | | |
-| B | Normal | | | | | | |
-| B | Cepat | | | | | | |
+| Metode | CSV | Rata-rata mentah (BPM) | Rata-rata setelah preprocessing (BPM) | Valid mentah | Valid setelah preprocessing |
+|---|---|---:|---:|---:|---:|
+| Lucas-Kanade | [A1](data/uji-classic-band-1796309394727.csv) | 17,2 | 17,2 | 28/29 (96,6%) | 28/29 (96,6%) |
+| Lucas-Kanade | [A2](data/uji-classic-band-1796309461185.csv) | 18,7 | 18,7 | 29/30 (96,7%) | 30/30 (100,0%) |
+| Lucas-Kanade | [A3](data/uji-classic-band-1796309523716.csv) | 28,9 | 28,3 | 28/30 (93,3%) | 27/30 (90,0%) |
+| MediaPipe Pose | [B1](data/uji-pose-band-1796309656344.csv) | 15,7 | 15,8 | 28/29 (96,6%) | 29/29 (100,0%) |
+| MediaPipe Pose | [B2](data/uji-pose-band-1796309735564.csv) | 16,3 | 16,2 | 19/29 (65,5%) | 28/29 (96,6%) |
+| MediaPipe Pose | [B3](data/uji-pose-band-1796309797766.csv) | 23,2 | 22,3 | 13/29 (44,8%) | 19/29 (65,5%) |
 
-### Perbandingan preprocessing dan ketahanan
+Secara keseluruhan, estimasi mentah valid **145/176 (82,4%)** dengan rata-rata **19,9 BPM**. Setelah preprocessing, estimasi valid **161/176 (91,5%)** dengan rata-rata **19,5 BPM**. Pada data ini, jumlah estimasi valid metode Lucas-Kanade tetap 85/89 (95,5%), sedangkan MediaPipe Pose meningkat dari 60/87 (69,0%) menjadi 76/87 (87,4%).
 
-Uji tambahan dengan beberapa pilihan preprocessing, ROI/sumber sinyal, dan blur pada kondisi yang sebanding. Catat pengaruh perubahan cahaya dan gerakan kecil. FFT mentah tetap menggunakan resampling dan Hann; perbedaan yang dibandingkan adalah tahap pembersihan sinyal.
+Perbandingan tersebut menunjukkan ketersediaan estimasi, bukan akurasi. Hitungan napas manual belum tersedia, sehingga galat dan MAE tidak dapat dihitung. Kondisi tiap CSV juga perlu dicocokkan dengan catatan pengujian sebelum diberi label seperti pelan, normal, atau cepat.
 
-| Metode dan konfigurasi | Kondisi | Manual | Estimasi | Galat | Catatan |
-|---|---|---:|---:|---:|---|
-| [isi] | | | | | |
+## Screenshot pengujian
 
-### Grafik dan tangkapan layar
+Gambar berikut adalah screenshot asli dari aplikasi. Gambar tidak dibuat ulang dari data CSV.
 
-Simpan grafik aktual dari aplikasi (misalnya screenshot setelah 30 detik) di `img/`. Hindari menampilkan wajah bila tidak diperlukan. Sisipkan tautan gambar relatif di sini. [isi]
+| Uji | Screenshot |
+|---|---|
+| A1 — Lucas-Kanade | ![Screenshot asli uji A1](img/classic_band_1.png) |
+| A2 — Lucas-Kanade | ![Screenshot asli uji A2](img/classic_band_2.png) |
+| A3 — Lucas-Kanade | ![Screenshot asli uji A3](img/classic_band_3.png) |
+| B1 — MediaPipe Pose | ![Screenshot asli uji B1](img/pose_band_1.png) |
+| B2 — MediaPipe Pose | ![Screenshot asli uji B2](img/pose_band_2.png) |
+| B3 — MediaPipe Pose | ![Screenshot asli uji B3](img/pose_band_3.png) |
 
-## Kesimpulan (isi berdasarkan hasil uji)
+## Kesimpulan dan keterbatasan
 
-- Metode terbaik: [isi dan jelaskan hasil MAE, stabilitas, kemudahan kalibrasi]
-- Preprocessing terbaik: [isi dan jelaskan perbandingan galat]
-- Keterbatasan yang diamati: [isi]
+Pada enam CSV ini, preprocessing meningkatkan proporsi estimasi valid secara keseluruhan dari 82,4% menjadi 91,5%, terutama pada metode MediaPipe Pose. Namun, data belum cukup untuk menyimpulkan metode atau preprocessing mana yang lebih akurat karena tidak ada hitungan napas manual sebagai pembanding.
 
-Keterbatasan teknis awal: gerakan tubuh dapat menyerupai napas, optical flow bisa mengalami drift dan perlu kalibrasi ulang, landmark pose dapat bergetar, napas di luar rentang pencarian tidak terukur dengan baik, jendela 30 detik membuat respons terhadap perubahan laju tidak instan. Zero padding memperhalus grid FFT, bukan meningkatkan resolusi fisik jendela. Bukan perangkat diagnosis.
+Gerakan tubuh, pencahayaan, tekstur pakaian, atau bahu yang tertutup dapat mengganggu tracking. Jendela estimasi 30 detik membuat perubahan laju tidak langsung terlihat. Aplikasi dibatasi pada rentang 6–42 napas per menit dan bukan alat diagnosis. Koneksi internet diperlukan untuk memuat library dan model.
 
-## Privasi dan bantuan AI
+## Privasi dan penggunaan AI
 
-Aplikasi memproses frame kamera di browser. Tidak mengirim, menyimpan atau merekam video. Library OpenCV.js, MediaPipe dan model pose dimuat dari CDN/server publik. CSV berisi waktu relatif dan estimasi laju, bukan frame video.
+Frame webcam diproses di browser dan tidak diunggah atau direkam oleh aplikasi. Library dan model dimuat dari sumber publik. CSV berisi waktu relatif dan estimasi, bukan video.
 
-AI membantu menghasilkan kode, antarmuka, integrasi tracking, fungsi DSP, format pencatatan, dan mengusulkan kandidat pipeline. Mahasiswa wajib menuliskan keputusan arsitektur sendiri setelah mengevaluasi kandidat, menguji aplikasi, dan menyusun kesimpulan nyata. [tambahkan keterangan bantuan sesuai penggunaan aktual]
-
-Referensi API: https://docs.opencv.org/4.x/ ; https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker ; https://docs.github.com/en/pages
+AI digunakan untuk membantu meninjau implementasi, menghitung ringkasan CSV, dan menyusun dokumentasi ini. Jika AI juga membantu penulisan source code, bagian yang dibantu perlu disebutkan sesuai penggunaan sebenarnya. Keputusan rancangan, alasan pemilihan pipeline, hitungan napas manual, dan interpretasi hasil perlu ditentukan atau dilengkapi oleh mahasiswa.
