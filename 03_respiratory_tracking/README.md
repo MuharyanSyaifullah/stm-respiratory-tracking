@@ -88,20 +88,35 @@ Alasan rancangan dan evaluasi pilihan pipeline perlu dilengkapi sendiri:
 
 ## Hasil pengujian
 
-Enam CSV pada folder `data/` menggunakan preprocessing `band` dan sumber `both`. Rata-rata dihitung dari nilai yang tersedia; sel kosong tidak dihitung sebagai nol. CSV tidak menyimpan hitungan napas manual maupun label kondisi pengujian.
+Enam CSV pada folder `data/` menggunakan preprocessing `band` dan sumber `both`. Rata-rata BPM setiap uji dihitung dari nilai CSV yang tersedia; sel kosong tidak dihitung sebagai nol. Referensi napas manual mengikuti urutan pengujian yang diberikan.
 
-| Metode | CSV | Rata-rata mentah (BPM) | Rata-rata setelah preprocessing (BPM) | Valid mentah | Valid setelah preprocessing |
-|---|---|---:|---:|---:|---:|
-| Lucas-Kanade | [A1](data/uji-classic-band-1796309394727.csv) | 17,2 | 17,2 | 28/29 (96,6%) | 28/29 (96,6%) |
-| Lucas-Kanade | [A2](data/uji-classic-band-1796309461185.csv) | 18,7 | 18,7 | 29/30 (96,7%) | 30/30 (100,0%) |
-| Lucas-Kanade | [A3](data/uji-classic-band-1796309523716.csv) | 28,9 | 28,3 | 28/30 (93,3%) | 27/30 (90,0%) |
-| MediaPipe Pose | [B1](data/uji-pose-band-1796309656344.csv) | 15,7 | 15,8 | 28/29 (96,6%) | 29/29 (100,0%) |
-| MediaPipe Pose | [B2](data/uji-pose-band-1796309735564.csv) | 16,3 | 16,2 | 19/29 (65,5%) | 28/29 (96,6%) |
-| MediaPipe Pose | [B3](data/uji-pose-band-1796309797766.csv) | 23,2 | 22,3 | 13/29 (44,8%) | 19/29 (65,5%) |
+Nilai manual di bawah adalah perkiraan berdasarkan ingatan, belum merupakan referensi pengukuran yang terverifikasi. BPM aplikasi dan galat dihitung dengan presisi penuh, kemudian dibulatkan satu angka di belakang koma.
 
-Secara keseluruhan, estimasi mentah valid **145/176 (82,4%)** dengan rata-rata **19,9 BPM**. Setelah preprocessing, estimasi valid **161/176 (91,5%)** dengan rata-rata **19,5 BPM**. Pada data ini, jumlah estimasi valid metode Lucas-Kanade tetap 85/89 (95,5%), sedangkan MediaPipe Pose meningkat dari 60/87 (69,0%) menjadi 76/87 (87,4%).
+| Metode | Kondisi | CSV | Manual perkiraan (napas/menit) | BPM sebelum preprocessing | BPM setelah preprocessing | Galat sebelum (BPM) | Galat setelah (BPM) |
+|---|---|---|---:|---:|---:|---:|---:|
+| Lucas-Kanade | Pelan | [A1](data/uji-classic-band-1796309394727.csv) | 15 | 17,2 | 17,2 | 2,2 | 2,2 |
+| Lucas-Kanade | Normal | [A2](data/uji-classic-band-1796309461185.csv) | 20 | 18,7 | 18,7 | 1,3 | 1,3 |
+| Lucas-Kanade | Cepat | [A3](data/uji-classic-band-1796309523716.csv) | 30 | 28,9 | 28,3 | 1,1 | 1,7 |
+| MediaPipe Pose | Pelan | [B1](data/uji-pose-band-1796309656344.csv) | 12 | 15,7 | 15,8 | 3,7 | 3,8 |
+| MediaPipe Pose | Normal | [B2](data/uji-pose-band-1796309735564.csv) | 19 | 16,3 | 16,2 | 2,7 | 2,8 |
+| MediaPipe Pose | Cepat | [B3](data/uji-pose-band-1796309797766.csv) | 26 | 23,2 | 22,3 | 2,8 | 3,7 |
 
-Perbandingan tersebut menunjukkan ketersediaan estimasi, bukan akurasi. Hitungan napas manual belum tersedia, sehingga galat dan MAE tidak dapat dihitung. Kondisi tiap CSV juga perlu dicocokkan dengan catatan pengujian sebelum diberi label seperti pelan, normal, atau cepat.
+Estimasi valid dihitung dari sel BPM yang tidak kosong:
+
+| Metode | Sebelum preprocessing | Setelah preprocessing |
+|---|---:|---:|
+| Lucas-Kanade | 85/89 (95,5%) | 85/89 (95,5%) |
+| MediaPipe Pose | 60/87 (69,0%) | 76/87 (87,4%) |
+| Total | 145/176 (82,4%) | 161/176 (91,5%) |
+
+Rata-rata seluruh estimasi valid adalah **19,9 BPM** sebelum preprocessing dan **19,5 BPM** setelah preprocessing. Galat absolut dihitung sebagai `|rata-rata BPM aplikasi - referensi manual|`. MAE adalah rata-rata tiga galat absolut untuk masing-masing metode.
+
+| Metode | MAE sebelum preprocessing | MAE setelah preprocessing |
+|---|---|---|
+| Lucas-Kanade | 1,5 BPM | 1,7 BPM |
+| MediaPipe Pose | 3,1 BPM | 3,5 BPM |
+
+Dengan referensi manual perkiraan ini, Lucas-Kanade memiliki galat sementara dan ketersediaan estimasi lebih baik daripada MediaPipe Pose. Pose kehilangan estimasi lebih banyak, terutama pada kondisi napas cepat. Persentase estimasi valid menunjukkan ketersediaan hasil, bukan akurasi absolut. Galat dan MAE masih sementara karena referensi manual belum diverifikasi.
 
 ## Screenshot pengujian
 
@@ -118,9 +133,13 @@ Gambar berikut adalah screenshot asli dari aplikasi. Gambar tidak dibuat ulang d
 
 ## Kesimpulan dan keterbatasan
 
-Pada enam CSV ini, preprocessing meningkatkan proporsi estimasi valid secara keseluruhan dari 82,4% menjadi 91,5%, terutama pada metode MediaPipe Pose. Namun, data belum cukup untuk menyimpulkan metode atau preprocessing mana yang lebih akurat karena tidak ada hitungan napas manual sebagai pembanding.
+Pada pengujian ini, Lucas-Kanade memiliki MAE sementara lebih rendah daripada MediaPipe Pose: 1,5 BPM sebelum filter dan 1,7 BPM setelah filter, dibandingkan 3,1 BPM dan 3,5 BPM pada Pose. Ketersediaan estimasi setelah preprocessing juga lebih tinggi pada Lucas-Kanade (95,5%) dibanding Pose (87,4%). Hasil ini belum memvalidasi akurasi karena referensi manual masih perkiraan.
+
+Pada screenshot, detrending dan band-pass membuat bentuk sinyal tampak lebih terpusat dan halus. Preprocessing juga meningkatkan ketersediaan estimasi MediaPipe Pose dari 69,0% menjadi 87,4%. Namun, preprocessing tidak selalu menurunkan galat BPM; MAE setelah filter justru lebih tinggi pada kedua metode di data ini.
 
 Gerakan tubuh, pencahayaan, tekstur pakaian, atau bahu yang tertutup dapat mengganggu tracking. Jendela estimasi 30 detik membuat perubahan laju tidak langsung terlihat. Aplikasi dibatasi pada rentang 6–42 napas per menit dan bukan alat diagnosis. Koneksi internet diperlukan untuk memuat library dan model.
+
+Webcam diminta dengan target 15 FPS dan loop pemrosesan video dibatasi minimal 60 ms. MediaPipe dijalankan di Web Worker dan pengiriman frame dibatasi maksimal 10 kali per detik. Pembatasan ini mengurangi beban kerja per detik dan menjaga inferensi Pose agar tidak memblokir antarmuka. Target FPS adalah optimasi beban, bukan klaim akurasi dan belum dibandingkan lewat eksperimen terkontrol.
 
 ## Privasi dan penggunaan AI
 
